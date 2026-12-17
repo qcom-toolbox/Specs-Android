@@ -38,8 +38,6 @@ import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Done
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
@@ -47,7 +45,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,7 +59,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,9 +115,8 @@ private class Snapshot(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(viewModel: MainViewModel, store: DashboardStore, onValidate: () -> Unit) {
+fun DashboardScreen(viewModel: MainViewModel, store: DashboardStore, editing: Boolean, onValidate: () -> Unit) {
     val state by store.state.collectAsState()
-    var editing by rememberSaveable { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var pickTarget by remember { mutableStateOf<File?>(null) }
@@ -171,22 +166,14 @@ fun DashboardScreen(viewModel: MainViewModel, store: DashboardStore, onValidate:
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 150.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "toolbar") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(
-                    selected = editing,
-                    onClick = { editing = !editing },
-                    label = { Text(if (editing) "Done" else "Customise") },
-                    leadingIcon = { Icon(if (editing) Icons.Rounded.Done else Icons.Rounded.Edit, null, Modifier.size(18.dp)) },
-                )
-                AnimatedVisibility(editing) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip(onClick = { showAdd = true }, label = { Text("Add block") },
-                            leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
-                        AssistChip(onClick = { store.reset() }, label = { Text("Reset") },
-                            leadingIcon = { Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp)) },
-                            colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = MaterialTheme.colorScheme.error))
-                    }
+        if (editing) {
+            item(key = "toolbar") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = { showAdd = true }, label = { Text("Add block") },
+                        leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                    AssistChip(onClick = { store.reset() }, label = { Text("Reset layout") },
+                        leadingIcon = { Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp)) },
+                        colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = MaterialTheme.colorScheme.error))
                 }
             }
         }

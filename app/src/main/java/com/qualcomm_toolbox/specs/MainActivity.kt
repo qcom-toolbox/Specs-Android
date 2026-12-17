@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Info
@@ -48,6 +50,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -123,6 +126,7 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
     var selected by rememberSaveable { mutableIntStateOf(initialTab) }
     var showValidate by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
+    var editingHome by rememberSaveable { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbar = remember { SnackbarHostState() }
@@ -154,10 +158,19 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
                                 modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)),
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text(destinations[selected].title, fontWeight = FontWeight.Bold)
+                            Text(if (selected == 0 && editingHome) "Customise" else destinations[selected].title, fontWeight = FontWeight.Bold)
                         }
                     },
                     actions = {
+                        if (selected == 0) {
+                            IconButton(onClick = { editingHome = !editingHome }) {
+                                Icon(
+                                    if (editingHome) Icons.Rounded.Check else Icons.Rounded.Edit,
+                                    contentDescription = if (editingHome) "Done" else "Customise home page",
+                                    tint = if (editingHome) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                )
+                            }
+                        }
                         IconButton(onClick = { showAppearance = true }) {
                             Icon(Icons.Rounded.Palette, contentDescription = "Appearance")
                         }
@@ -177,13 +190,13 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
             },
             bottomBar = {
                 if (appearance.liquidGlass) {
-                    GlassTabBar(selected) { selected = it }
+                    GlassTabBar(selected) { selected = it; editingHome = false }
                 } else {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = appearance.surfaceAlpha)) {
                         destinations.forEachIndexed { index, d ->
                             NavigationBarItem(
                                 selected = selected == index,
-                                onClick = { selected = index },
+                                onClick = { selected = index; editingHome = false },
                                 icon = { Icon(if (selected == index) d.selected else d.unselected, contentDescription = d.label) },
                                 label = { Text(d.label, maxLines = 1) },
                             )
@@ -203,7 +216,7 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
                     label = "screen",
                 ) { index ->
                     when (index) {
-                        0 -> DashboardScreen(viewModel, dashboard, onValidate = { showValidate = true })
+                        0 -> DashboardScreen(viewModel, dashboard, editingHome, onValidate = { showValidate = true })
                         1 -> HardwareScreen(viewModel)
                         2 -> DeviceScreen(viewModel)
                         3 -> PowerScreen(viewModel)
