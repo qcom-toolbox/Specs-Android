@@ -1,7 +1,10 @@
 package com.qualcomm_toolbox.specs.ui.screens
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,29 +18,38 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -49,28 +61,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qualcomm_toolbox.specs.MainViewModel
+import com.qualcomm_toolbox.specs.data.CodecSupport
 import com.qualcomm_toolbox.specs.data.CoreFrequency
 import com.qualcomm_toolbox.specs.data.HardwareProvider.Companion.formatBytes
 import com.qualcomm_toolbox.specs.data.HardwareProvider.Companion.formatMhz
 import com.qualcomm_toolbox.specs.data.ThermalReading
-import com.qualcomm_toolbox.specs.ui.components.CardShape
 import com.qualcomm_toolbox.specs.ui.components.IconBadge
 import com.qualcomm_toolbox.specs.ui.components.InfoRow
 import com.qualcomm_toolbox.specs.ui.components.InfoRows
 import com.qualcomm_toolbox.specs.ui.components.SectionCard
+import com.qualcomm_toolbox.specs.ui.components.SpecsCard
 import com.qualcomm_toolbox.specs.ui.components.StatTile
 import com.qualcomm_toolbox.specs.ui.components.UsageBar
 import com.qualcomm_toolbox.specs.ui.components.VendorIcons
 import com.qualcomm_toolbox.specs.ui.components.VendorLogo
+import com.qualcomm_toolbox.specs.ui.components.specsSurface
 import com.qualcomm_toolbox.specs.ui.components.temperatureColor
 import java.util.Locale
 
-private val ScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)
+private val ScreenPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 150.dp)
 
 @Composable
 private fun ScreenList(content: LazyListScope.() -> Unit) {
@@ -82,121 +98,24 @@ private fun ScreenList(content: LazyListScope.() -> Unit) {
     )
 }
 
-// ===================================================================== Overview
-
+/** Section card that can be collapsed to keep long lists tidy. */
 @Composable
-fun OverviewScreen(viewModel: MainViewModel, onValidate: () -> Unit) {
-    val cpu by viewModel.cpuInfo.collectAsState()
-    val gpu by viewModel.gpuInfo.collectAsState()
-    val device by viewModel.deviceInfo.collectAsState()
-    val system by viewModel.systemInfo.collectAsState()
-    val ram by viewModel.ram.collectAsState()
-    val storage by viewModel.storage.collectAsState()
-    val battery by viewModel.battery.collectAsState()
-    val thermal by viewModel.thermal.collectAsState()
-
-    ScreenList {
-        item {
-            Card(
-                shape = CardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(24.dp)) {
-                    Text(
-                        device["Manufacturer"].orEmpty(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                    )
-                    Text(
-                        device["Model"].orEmpty(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    HeroLogoLine(VendorIcons.cpu(cpu["Processor"]), "Processor", cpu["Processor"] ?: "…")
-                    HeroLogoLine(VendorIcons.gpu(gpu["Renderer"]), "Graphics", gpu["Renderer"] ?: "…")
-                    HeroLogoLine(VendorIcons.ram, "Memory", device["Total RAM"] ?: "…")
-                    HeroLogoLine(VendorIcons.storage, "Storage", device["Storage Total"] ?: "…")
-                    HeroLine(Icons.Rounded.Android, "Android ${system["Android Version"].orEmpty()} · API ${system["API Level"].orEmpty()}")
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile("CPU cores", cpu["Cores"] ?: "–", Icons.Rounded.Speed)
-                StatTile(
-                    "Battery",
-                    battery?.let { String.format(Locale.US, "%.0f%%", it.percent) } ?: "–",
-                    if (battery?.charging == true) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-                    MaterialTheme.colorScheme.tertiary,
-                )
-                val hottest = thermal.maxByOrNull { it.celsius }
-                StatTile(
-                    "Hottest",
-                    hottest?.let { String.format(Locale.US, "%.0f °C", it.celsius) } ?: "–",
-                    Icons.Rounded.Thermostat,
-                    hottest?.let { temperatureColor(it.celsius) } ?: MaterialTheme.colorScheme.secondary,
-                )
-            }
-        }
-        item {
-            SectionCard("Memory", Icons.Rounded.Memory, subtitle = formatBytes(ram.totalBytes), logo = VendorIcons.ram) {
-                UsageBar("RAM", ram.fraction, "${formatBytes(ram.usedBytes)} used of ${formatBytes(ram.totalBytes)}")
-            }
-        }
-        item {
-            SectionCard("Storage", Icons.Rounded.SdStorage, subtitle = formatBytes(storage.totalBytes), logo = VendorIcons.storage) {
-                UsageBar(
-                    "Internal storage",
-                    storage.fraction,
-                    "${formatBytes(storage.usedBytes)} used of ${formatBytes(storage.totalBytes)}",
-                    MaterialTheme.colorScheme.tertiary,
-                )
-            }
-        }
-        item {
-            SectionCard(
-                "Validate",
-                Icons.Rounded.CloudUpload,
-                subtitle = "Send this device's specs to a Specs server or save them as JSON, just like the desktop app.",
-                accent = MaterialTheme.colorScheme.secondary,
-            ) {
-                FilledTonalButton(onClick = onValidate, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Validate this device")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroLogoLine(@DrawableRes logo: Int, label: String, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
-        VendorLogo(logo, size = 36.dp)
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-            )
-            Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun HeroLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun CollapsibleCard(
+    title: String,
+    icon: ImageVector,
+    subtitle: String? = null,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    @DrawableRes logo: Int? = null,
+    initiallyExpanded: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    SectionCard(
+        title, icon, subtitle = subtitle, accent = accent, logo = logo,
+        onHeaderClick = { expanded = !expanded },
+        trailing = { Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null) },
+    ) {
+        AnimatedVisibility(expanded) { Column { content() } }
     }
 }
 
@@ -205,17 +124,22 @@ private fun HeroLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 @Composable
 fun HardwareScreen(viewModel: MainViewModel) {
     val cpu by viewModel.cpuInfo.collectAsState()
+    val cpuDetails by viewModel.cpuDetails.collectAsState()
     val cores by viewModel.cores.collectAsState()
     val gpu by viewModel.gpuInfo.collectAsState()
+    val memory by viewModel.memoryDetails.collectAsState()
+    val storageDetails by viewModel.storageDetails.collectAsState()
+    val ram by viewModel.ram.collectAsState()
+    val storage by viewModel.storage.collectAsState()
 
     ScreenList {
         item {
-            SectionCard("Processor", Icons.Rounded.Memory, subtitle = cpu["Processor"], logo = VendorIcons.cpu(cpu["Processor"])) {
-                InfoRows(cpu, skip = setOf("Processor"))
+            CollapsibleCard("Processor", Icons.Rounded.Memory, subtitle = cpu["Processor"], logo = VendorIcons.cpu(cpu["Processor"])) {
+                InfoRows(cpu + cpuDetails, skip = setOf("Processor"))
             }
         }
         item {
-            SectionCard("Live core frequencies", Icons.Rounded.Speed, accent = MaterialTheme.colorScheme.tertiary) {
+            CollapsibleCard("Live core frequencies", Icons.Rounded.Speed, accent = MaterialTheme.colorScheme.tertiary) {
                 cores.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                         pair.forEach { CoreCell(it, Modifier.weight(1f)) }
@@ -225,8 +149,20 @@ fun HardwareScreen(viewModel: MainViewModel) {
             }
         }
         item {
-            SectionCard("Graphics", Icons.Rounded.DeveloperBoard, subtitle = gpu["Renderer"], accent = MaterialTheme.colorScheme.secondary, logo = VendorIcons.gpu(gpu["Renderer"])) {
+            CollapsibleCard("Graphics", Icons.Rounded.DeveloperBoard, subtitle = gpu["Renderer"], accent = MaterialTheme.colorScheme.secondary, logo = VendorIcons.gpu(gpu["Renderer"])) {
                 InfoRows(gpu, skip = setOf("Renderer"))
+            }
+        }
+        item {
+            CollapsibleCard("Memory", Icons.Rounded.Memory, subtitle = formatBytes(ram.totalBytes), logo = VendorIcons.ram) {
+                UsageBar("RAM", ram.fraction, "${formatBytes(ram.usedBytes)} used of ${formatBytes(ram.totalBytes)}")
+                InfoRows(memory)
+            }
+        }
+        item {
+            CollapsibleCard("Storage", Icons.Rounded.SdStorage, subtitle = formatBytes(storage.totalBytes), logo = VendorIcons.storage) {
+                UsageBar("Internal storage", storage.fraction, "${formatBytes(storage.usedBytes)} used of ${formatBytes(storage.totalBytes)}", MaterialTheme.colorScheme.tertiary)
+                InfoRows(storageDetails)
             }
         }
     }
@@ -237,26 +173,20 @@ private fun CoreCell(core: CoreFrequency, modifier: Modifier) {
     val max = core.maxMhz ?: 0
     val cur = core.currentMhz
     val fraction = if (cur != null && max > 0) cur.toFloat() / max else 0f
-    Surface(modifier = modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Core ${core.index}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (max > 0) Text(formatMhz(max), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(
-                cur?.let { "$it MHz" } ?: "Offline",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { fraction.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                strokeCap = StrokeCap.Round,
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+    Column(modifier.specsSurface(RoundedCornerShape(16.dp), MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Core ${core.index}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (max > 0) Text(formatMhz(max), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Text(cur?.let { "$it MHz" } ?: "Offline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { fraction.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            strokeCap = StrokeCap.Round,
+            drawStopIndicator = {},
+            gapSize = 0.dp,
+        )
     }
 }
 
@@ -265,14 +195,29 @@ private fun CoreCell(core: CoreFrequency, modifier: Modifier) {
 @Composable
 fun DeviceScreen(viewModel: MainViewModel) {
     val device by viewModel.deviceInfo.collectAsState()
+    val display by viewModel.displayInfo.collectAsState()
+    val cameras by viewModel.cameras.collectAsState()
     val system by viewModel.systemInfo.collectAsState()
+    val extras by viewModel.systemExtras.collectAsState()
     ScreenList {
         item {
-            SectionCard("Device", Icons.Rounded.PhoneAndroid, subtitle = device["Model"]) { InfoRows(device) }
+            CollapsibleCard("Device", Icons.Rounded.PhoneAndroid, subtitle = device["Model"]) {
+                InfoRows(device.filterKeys { it !in setOf("Screen Size", "Resolution", "Density", "Refresh Rate") })
+            }
         }
         item {
-            SectionCard("System", Icons.Rounded.Android, subtitle = "Android ${system["Android Version"].orEmpty()}", accent = MaterialTheme.colorScheme.tertiary) {
-                InfoRows(system)
+            CollapsibleCard("Display", Icons.Rounded.Smartphone, subtitle = display["Diagonal"], accent = MaterialTheme.colorScheme.secondary) {
+                InfoRows(display)
+            }
+        }
+        items(cameras, key = { it.title }) { cam ->
+            CollapsibleCard(cam.title.substringBefore(" (id"), Icons.Rounded.CameraAlt, subtitle = cam.details["Resolution"], accent = MaterialTheme.colorScheme.tertiary, initiallyExpanded = false) {
+                InfoRows(cam.details)
+            }
+        }
+        item {
+            CollapsibleCard("System", Icons.Rounded.Android, subtitle = "Android ${system["Android Version"].orEmpty()}") {
+                InfoRows(system + extras)
             }
         }
     }
@@ -333,7 +278,7 @@ private fun ThermalRow(reading: ThermalReading, divider: Boolean) {
                 Text(reading.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Text(reading.source, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Surface(shape = RoundedCornerShape(12.dp), color = color.copy(alpha = 0.15f)) {
+            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.15f))) {
                 Text(
                     String.format(Locale.US, "%.1f °C", reading.celsius),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -347,10 +292,14 @@ private fun ThermalRow(reading: ThermalReading, divider: Boolean) {
     }
 }
 
-// ===================================================================== Sensors
+// ===================================================================== More (connectivity, features, codecs, DRM, sensors)
 
 @Composable
-fun SensorsScreen(viewModel: MainViewModel) {
+fun MoreScreen(viewModel: MainViewModel) {
+    val connectivity by viewModel.connectivity.collectAsState()
+    val features by viewModel.features.collectAsState()
+    val codecs by viewModel.codecs.collectAsState()
+    val drm by viewModel.drm.collectAsState()
     val sensors by viewModel.sensors.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(sensors, query) {
@@ -360,36 +309,117 @@ fun SensorsScreen(viewModel: MainViewModel) {
 
     ScreenList {
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("Search ${sensors.size} sensors") },
-            )
+            CollapsibleCard("Connectivity", Icons.Rounded.Wifi, subtitle = connectivity["Active Network"]) { InfoRows(connectivity) }
         }
-        items(filtered, key = { "${it.name}|${it.vendor}|${it.type}" }) { s ->
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Rounded.Sensors, MaterialTheme.colorScheme.secondary, size = 36)
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(s.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        Text(
-                            listOf(s.type, s.vendor).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        item {
+            CollapsibleCard(
+                "Features", Icons.Rounded.Fingerprint,
+                subtitle = "${features.count { it.value == "Yes" }} supported",
+                accent = MaterialTheme.colorScheme.secondary,
+                initiallyExpanded = false,
+            ) { FeatureChips(features) }
+        }
+        item {
+            CollapsibleCard(
+                "Media codecs", Icons.Rounded.Movie,
+                subtitle = "${codecs.count { it.decode == "HW" || it.encode == "HW" }} hardware accelerated",
+                accent = MaterialTheme.colorScheme.tertiary,
+                initiallyExpanded = false,
+            ) { CodecTable(codecs) }
+        }
+        item {
+            CollapsibleCard("DRM", Icons.Rounded.Security, subtitle = drm["Widevine Security Level"]?.let { "Widevine $it" } ?: drm["Widevine"]) {
+                InfoRows(drm)
+            }
+        }
+        item {
+            SectionCard("Sensors", Icons.Rounded.Sensors, subtitle = "${sensors.size} sensors", accent = MaterialTheme.colorScheme.secondary) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    placeholder = { Text("Search sensors") },
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+                )
+                Spacer(Modifier.height(8.dp))
+                filtered.forEachIndexed { i, s ->
+                    Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Rounded.Sensors, MaterialTheme.colorScheme.secondary, size = 32)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(s.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                listOf(s.type, s.vendor).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                    if (i != filtered.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FeatureChips(features: Map<String, String>) {
+    // Supported first, then the rest.
+    val sorted = features.entries.sortedBy { if (it.value == "No") 1 else 0 }
+    sorted.forEachIndexed { i, (k, v) ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val on = v != "No"
+            Box(
+                Modifier.size(10.dp).clip(CircleShape)
+                    .background(if (on) Color(0xFF2E9E6B) else MaterialTheme.colorScheme.outlineVariant)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(k, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (i != sorted.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    }
+}
+
+@Composable
+private fun CodecTable(codecs: List<CodecSupport>) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Text("Codec", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text("Decode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(64.dp))
+        Text("Encode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(64.dp))
+    }
+    codecs.forEachIndexed { i, c ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(c.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(c.mime, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            CodecBadge(c.decode, Modifier.width(64.dp))
+            CodecBadge(c.encode, Modifier.width(64.dp))
+        }
+        if (i != codecs.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    }
+}
+
+@Composable
+private fun CodecBadge(value: String, modifier: Modifier) {
+    val color = when (value) {
+        "HW" -> Color(0xFF2E9E6B)
+        "SW" -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    Box(modifier) {
+        Text(
+            value,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.15f)).padding(horizontal = 8.dp, vertical = 2.dp),
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -399,7 +429,7 @@ fun SensorsScreen(viewModel: MainViewModel) {
 fun AboutContent() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Text("Specs", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text("Version 1.1.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Version 1.2.0", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         InfoRow("Desktop app", "github.com/qcom-toolbox/specs")
         InfoRow("Android app", "github.com/qcom-toolbox/specs-android", showDivider = false)

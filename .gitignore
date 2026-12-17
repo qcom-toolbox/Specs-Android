@@ -2,3 +2,4 @@
 *.jks
 *.keystore
 !/keystore/specs-public.jks
+/screenshots-preview/

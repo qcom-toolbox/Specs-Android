@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,15 +47,16 @@ fun SectionCard(
     subtitle: String? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
     @DrawableRes logo: Int? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onHeaderClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth().animateContentSize(),
-        shape = CardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    SpecsCard(modifier = modifier.fillMaxWidth().animateContentSize()) {
         Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (onHeaderClick != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onHeaderClick) else Modifier,
+            ) {
                 if (logo != null) VendorLogo(logo) else IconBadge(icon, accent)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -71,6 +71,7 @@ fun SectionCard(
                         )
                     }
                 }
+                trailing?.invoke()
             }
             Spacer(Modifier.height(12.dp))
             content()
@@ -162,11 +163,7 @@ fun RowScope.StatTile(
     icon: ImageVector,
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Card(
-        modifier = Modifier.weight(1f),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    SpecsCard(modifier = Modifier.weight(1f), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp)) {
             IconBadge(icon, accent, size = 36)
             Spacer(Modifier.height(12.dp))

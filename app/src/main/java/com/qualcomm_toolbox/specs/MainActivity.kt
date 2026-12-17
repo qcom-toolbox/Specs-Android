@@ -5,36 +5,43 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,18 +66,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.qualcomm_toolbox.specs.ui.components.AppBackdrop
+import com.qualcomm_toolbox.specs.ui.dashboard.DashboardScreen
+import com.qualcomm_toolbox.specs.ui.dashboard.DashboardStore
+import com.qualcomm_toolbox.specs.ui.components.specsSurface
 import com.qualcomm_toolbox.specs.ui.screens.AboutContent
+import com.qualcomm_toolbox.specs.ui.screens.AppearanceSheet
 import com.qualcomm_toolbox.specs.ui.screens.DeviceScreen
 import com.qualcomm_toolbox.specs.ui.screens.HardwareScreen
-import com.qualcomm_toolbox.specs.ui.screens.OverviewScreen
+import com.qualcomm_toolbox.specs.ui.screens.MoreScreen
 import com.qualcomm_toolbox.specs.ui.screens.PowerScreen
-import com.qualcomm_toolbox.specs.ui.screens.SensorsScreen
 import com.qualcomm_toolbox.specs.ui.screens.ValidateSheet
+import com.qualcomm_toolbox.specs.ui.theme.AppearanceStore
+import com.qualcomm_toolbox.specs.ui.theme.LocalAppearance
 import com.qualcomm_toolbox.specs.ui.theme.SpecsTheme
 
 class MainActivity : ComponentActivity() {
@@ -78,8 +97,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SpecsTheme {
-                MainScreen()
+            val context = LocalContext.current
+            val store = remember { AppearanceStore(context.applicationContext) }
+            val appearance by store.state.collectAsState()
+            SpecsTheme(appearance) {
+                MainScreen(store)
             }
         }
     }
@@ -92,18 +114,22 @@ private val destinations = listOf(
     Destination("Hardware", "Hardware", Icons.Rounded.Memory, Icons.Outlined.Memory),
     Destination("Device", "Device", Icons.Rounded.PhoneAndroid, Icons.Outlined.PhoneAndroid),
     Destination("Power & Thermal", "Thermal", Icons.Rounded.Thermostat, Icons.Outlined.Thermostat),
-    Destination("Sensors", "Sensors", Icons.Rounded.Sensors, Icons.Outlined.Sensors),
+    Destination("More", "More", Icons.Rounded.Apps, Icons.Outlined.Apps),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: MainViewModel = viewModel()) {
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
+    var selected by rememberSaveable { mutableIntStateOf(initialTab) }
     var showValidate by rememberSaveable { mutableStateOf(false) }
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbar = remember { SnackbarHostState() }
     val uploadState by viewModel.uploadState.collectAsState()
+    val appearance = LocalAppearance.current
+    val appContext = LocalContext.current.applicationContext
+    val dashboard = remember { DashboardStore(appContext) }
 
     LaunchedEffect(uploadState) {
         if (uploadState is UploadState.Success) {
@@ -113,69 +139,84 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.app_icon),
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(destinations[selected].title, fontWeight = FontWeight.Bold)
+    AppBackdrop {
+        Scaffold(
+            modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = Color.Transparent,
+            topBar = {
+                val barAlpha = appearance.surfaceAlpha * if (appearance.liquidGlass) 0.55f else 0.95f
+                LargeTopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(R.drawable.app_icon),
+                                contentDescription = null,
+                                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(destinations[selected].title, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showAppearance = true }) {
+                            Icon(Icons.Rounded.Palette, contentDescription = "Appearance")
+                        }
+                        IconButton(onClick = { showValidate = true }) {
+                            Icon(Icons.Rounded.CloudUpload, contentDescription = "Validate")
+                        }
+                        IconButton(onClick = { showAbout = true }) {
+                            Icon(Icons.Rounded.Info, contentDescription = "About")
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = barAlpha),
+                    ),
+                )
+            },
+            bottomBar = {
+                if (appearance.liquidGlass) {
+                    GlassTabBar(selected) { selected = it }
+                } else {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = appearance.surfaceAlpha)) {
+                        destinations.forEachIndexed { index, d ->
+                            NavigationBarItem(
+                                selected = selected == index,
+                                onClick = { selected = index },
+                                icon = { Icon(if (selected == index) d.selected else d.unselected, contentDescription = d.label) },
+                                label = { Text(d.label, maxLines = 1) },
+                            )
+                        }
                     }
-                },
-                actions = {
-                    IconButton(onClick = { showValidate = true }) {
-                        Icon(Icons.Rounded.CloudUpload, contentDescription = "Validate")
-                    }
-                    IconButton(onClick = { showAbout = true }) {
-                        Icon(Icons.Rounded.Info, contentDescription = "About")
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                destinations.forEachIndexed { index, d ->
-                    NavigationBarItem(
-                        selected = selected == index,
-                        onClick = { selected = index },
-                        icon = { Icon(if (selected == index) d.selected else d.unselected, contentDescription = d.label) },
-                        label = { Text(d.label, maxLines = 1) },
-                    )
                 }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { innerPadding ->
-        Box(Modifier.padding(innerPadding)) {
-            AnimatedContent(
-                targetState = selected,
-                transitionSpec = {
-                    (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(120))
-                },
-                label = "screen",
-            ) { index ->
-                when (index) {
-                    0 -> OverviewScreen(viewModel, onValidate = { showValidate = true })
-                    1 -> HardwareScreen(viewModel)
-                    2 -> DeviceScreen(viewModel)
-                    3 -> PowerScreen(viewModel)
-                    else -> SensorsScreen(viewModel)
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { innerPadding ->
+            // Only the top inset: content scrolls behind the (translucent) bottom bar.
+            Box(Modifier.padding(top = innerPadding.calculateTopPadding())) {
+                AnimatedContent(
+                    targetState = selected,
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(120))
+                    },
+                    label = "screen",
+                ) { index ->
+                    when (index) {
+                        0 -> DashboardScreen(viewModel, dashboard, onValidate = { showValidate = true })
+                        1 -> HardwareScreen(viewModel)
+                        2 -> DeviceScreen(viewModel)
+                        3 -> PowerScreen(viewModel)
+                        else -> MoreScreen(viewModel)
+                    }
                 }
             }
         }
     }
 
+    if (showAppearance) {
+        AppearanceSheet(appearance, onChange = store::update, onDismiss = { showAppearance = false })
+    }
     if (showValidate) {
         ValidateSheet(viewModel, onDismiss = {
             showValidate = false
@@ -189,5 +230,42 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
             text = { AboutContent() },
         )
+    }
+}
+
+/** Floating pill-shaped tab bar used in liquid glass mode. */
+@Composable
+private fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(68.dp).specsSurface(pill, MaterialTheme.colorScheme.surfaceContainer, minAlpha = 0.92f).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            destinations.forEachIndexed { index, d ->
+                val isSel = index == selected
+                val bg by animateColorAsState(
+                    if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+                    label = "tab",
+                )
+                val fg by animateColorAsState(
+                    if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "tabFg",
+                )
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(pill)
+                        .background(bg)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(index) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (isSel) d.selected else d.unselected, contentDescription = d.label, tint = fg, modifier = Modifier.size(22.dp))
+                    Text(d.label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
+        }
     }
 }

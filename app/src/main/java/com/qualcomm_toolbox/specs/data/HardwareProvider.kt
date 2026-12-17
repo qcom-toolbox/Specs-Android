@@ -133,7 +133,8 @@ class HardwareProvider(private val context: Context) {
         info["GLES Supported"] = activityManager.deviceConfigurationInfo.glEsVersion
         glStrings["Extensions"]?.let { info["Extensions"] = it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val vulkan = context.packageManager.systemAvailableFeatures
+            @Suppress("USELESS_CAST")
+            val vulkan = (context.packageManager.systemAvailableFeatures as Array<android.content.pm.FeatureInfo>?).orEmpty()
                 .firstOrNull { it.name == "android.hardware.vulkan.version" }?.version
             if (vulkan != null && vulkan != 0) {
                 info["Vulkan"] = "${vulkan shr 22}.${(vulkan shr 12) and 0x3FF}.${vulkan and 0xFFF}"

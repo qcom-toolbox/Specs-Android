@@ -6,6 +6,9 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.qualcomm_toolbox.specs.data.BatterySnapshot
+import com.qualcomm_toolbox.specs.data.CameraInfo
+import com.qualcomm_toolbox.specs.data.CodecSupport
+import com.qualcomm_toolbox.specs.data.MoreInfoProvider
 import com.qualcomm_toolbox.specs.data.CoreFrequency
 import com.qualcomm_toolbox.specs.data.HardwareProvider
 import com.qualcomm_toolbox.specs.data.MemoryUsage
@@ -28,6 +31,7 @@ sealed interface UploadState {
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val hardwareProvider = HardwareProvider(application)
+    private val more = MoreInfoProvider(application)
     private val uploader = SpecsUpload(application, hardwareProvider)
     private val prefs = application.getSharedPreferences("upload", Context.MODE_PRIVATE)
 
@@ -67,27 +71,66 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _storage = MutableStateFlow(MemoryUsage(0, 0))
     val storage: StateFlow<MemoryUsage> = _storage.asStateFlow()
 
+    private fun mapFlow() = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    val cpuDetails = mapFlow()
+    val memoryDetails = mapFlow()
+    val storageDetails = mapFlow()
+    val displayInfo = mapFlow()
+    val connectivity = mapFlow()
+    val features = mapFlow()
+    val drm = mapFlow()
+    val systemExtras = mapFlow()
+
+    private val _cameras = MutableStateFlow<List<CameraInfo>>(emptyList())
+    val cameras: StateFlow<List<CameraInfo>> = _cameras.asStateFlow()
+
+    private val _codecs = MutableStateFlow<List<CodecSupport>>(emptyList())
+    val codecs: StateFlow<List<CodecSupport>> = _codecs.asStateFlow()
+
     private val _uploadState = MutableStateFlow<UploadState>(UploadState.Idle)
     val uploadState: StateFlow<UploadState> = _uploadState.asStateFlow()
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            _gpuInfo.value = hardwareProvider.getGpuInfo()
-            _deviceInfo.value = hardwareProvider.getDeviceInfo()
-            _systemInfo.value = hardwareProvider.getSystemInfo()
-            _sensors.value = hardwareProvider.getSensors()
-            _storage.value = hardwareProvider.getStorageUsage()
+            safe { _gpuInfo.value = hardwareProvider.getGpuInfo() }
+            safe { _deviceInfo.value = hardwareProvider.getDeviceInfo() }
+            safe { _systemInfo.value = hardwareProvider.getSystemInfo() }
+            safe { _sensors.value = hardwareProvider.getSensors() }
+            safe { _storage.value = hardwareProvider.getStorageUsage() }
+            safe { cpuDetails.value = more.getCpuDetails() }
+            safe { storageDetails.value = more.getStorageDetails() }
+            safe { displayInfo.value = more.getDisplayInfo() }
+            safe { features.value = more.getFeatures() }
+            safe { _cameras.value = more.getCameras() }
+            safe { _codecs.value = more.getCodecs() }
+            safe { drm.value = more.getDrmInfo() }
+            val designCapacity = runCatching { more.getBatteryDesignCapacity() }.getOrNull()
+            var tick = 0
             while (true) {
-                _cpuInfo.value = hardwareProvider.getCpuInfo()
-                _cores.value = hardwareProvider.getCoreFrequencies()
-                _batteryInfo.value = hardwareProvider.getBatteryInfo()
-                _battery.value = hardwareProvider.getBatterySnapshot()
-                _thermal.value = hardwareProvider.getThermalReadings()
-                _thermalStatus.value = hardwareProvider.getThermalStatus()
-                _ram.value = hardwareProvider.getMemoryUsage()
+                safe { _cpuInfo.value = hardwareProvider.getCpuInfo() }
+                safe { _cores.value = hardwareProvider.getCoreFrequencies() }
+                safe { _batteryInfo.value = hardwareProvider.getBatteryInfo().let { info ->
+                    if (designCapacity == null) info else LinkedHashMap(info).apply { put("Design Capacity", designCapacity) }
+                } }
+                safe { memoryDetails.value = more.getMemoryDetails() }
+                if (tick % 5 == 0) {
+                    safe { connectivity.value = more.getConnectivityInfo() }
+                    safe { systemExtras.value = more.getSystemExtras() }
+                }
+                tick++
+                safe { _battery.value = hardwareProvider.getBatterySnapshot() }
+                safe { _thermal.value = hardwareProvider.getThermalReadings() }
+                safe { _thermalStatus.value = hardwareProvider.getThermalStatus() }
+                safe { _ram.value = hardwareProvider.getMemoryUsage() }
                 delay(2000)
             }
         }
+    }
+
+    /** One failing source (odd vendor kernel, missing service…) must not stop the others. */
+    private inline fun safe(block: () -> Unit) {
+        try { block() } catch (e: Throwable) { android.util.Log.w("Specs", "info source failed", e) }
     }
 
     // ------------------------------------------------------------ Upload ("Validate")

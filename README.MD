@@ -13,7 +13,9 @@ An Android version of the [Specs](https://github.com/enzo-quirici/Specs) hardwar
 - **Thermal**: Every readable temperature sensor (all thermal zones, hwmon, power supplies, MediaTek `mtktz`) plus the system thermal status.
 - **Sensors**: Full list of all hardware sensors available on the device.
 - **Validate**: Same feature as the desktop [Specs](https://github.com/qcom-toolbox/specs): send the device's specs as JSON to a URL or save them to a `Specs_<name>.json` file. The payload has exactly the same fields as the desktop app (`os`, `version`, `cpu`, `cores`, `threads`, `gpu`, `vram`, `ram` in MB, `owner`, `denomination`, `device`), with the same name cleanup (`-` becomes a space, parentheses and clock speeds removed). `device` is `mobile` and `vram` is `0` (shared memory).
-- **Material 3 UI**: Material You colours, large collapsing app bar, card-based overview with RAM/storage/battery at a glance, live per-core frequency bars, searchable sensor list.
+- **Customisable home page**: add, remove, reorder and resize (S / M / L) stat blocks: device header, processor, core frequencies, graphics, memory, storage, battery, temperature, display, camera, Android, network, uptime, Validate. Import a **picture of your phone** and the **brand logo** (or use the automatic brand monogram).
+- **Much more info**: CPU core types (Cortex / Kryo), governor, instruction sets; detailed memory (zRAM, swap, cache); storage type and file system; display (ppi, aspect ratio, refresh rates, HDR, wide colour); every camera (MP, sensor size, aperture, focal length, OIS, RAW); connectivity (Wi-Fi standards and bands, Bluetooth 5 features, NFC, UWB, SIM / eSIM); hardware features; hardware / software media codecs; Widevine DRM level; Treble, A/B slots, verified boot, SELinux, uptime, battery design capacity.
+- **Appearance**: System / Light / Dark, AMOLED black, Material You or 11 colour palettes, card opacity slider, **liquid glass** mode (frosted translucent cards and a floating tab bar) and an animated colourful backdrop.
 - **Edge-to-Edge**: Fully supports modern Android display standards, including Android 15 and 16.
 
 ## Screenshots
