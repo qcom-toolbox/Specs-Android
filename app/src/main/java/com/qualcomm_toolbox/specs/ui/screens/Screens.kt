@@ -1,5 +1,6 @@
 package com.qualcomm_toolbox.specs.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -64,6 +65,8 @@ import com.qualcomm_toolbox.specs.ui.components.InfoRows
 import com.qualcomm_toolbox.specs.ui.components.SectionCard
 import com.qualcomm_toolbox.specs.ui.components.StatTile
 import com.qualcomm_toolbox.specs.ui.components.UsageBar
+import com.qualcomm_toolbox.specs.ui.components.VendorIcons
+import com.qualcomm_toolbox.specs.ui.components.VendorLogo
 import com.qualcomm_toolbox.specs.ui.components.temperatureColor
 import java.util.Locale
 
@@ -114,8 +117,9 @@ fun OverviewScreen(viewModel: MainViewModel, onValidate: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(16.dp))
-                    HeroLine(Icons.Rounded.Memory, cpu["Processor"] ?: "…")
-                    HeroLine(Icons.Rounded.DeveloperBoard, gpu["Renderer"] ?: "…")
+                    HeroLogoLine(VendorIcons.cpu(cpu["Processor"]), "Processor", cpu["Processor"] ?: "…")
+                    HeroLogoLine(VendorIcons.gpu(gpu["Renderer"]), "Graphics", gpu["Renderer"] ?: "…")
+                    HeroLogoLine(VendorIcons.ram, "Memory", device["Total RAM"] ?: "…")
                     HeroLine(Icons.Rounded.Android, "Android ${system["Android Version"].orEmpty()} · API ${system["API Level"].orEmpty()}")
                 }
             }
@@ -139,7 +143,7 @@ fun OverviewScreen(viewModel: MainViewModel, onValidate: () -> Unit) {
             }
         }
         item {
-            SectionCard("Memory & storage", Icons.Rounded.SdStorage) {
+            SectionCard("Memory & storage", Icons.Rounded.SdStorage, logo = VendorIcons.ram) {
                 UsageBar("RAM", ram.fraction, "${formatBytes(ram.usedBytes)} used of ${formatBytes(ram.totalBytes)}")
                 UsageBar(
                     "Storage",
@@ -167,6 +171,22 @@ fun OverviewScreen(viewModel: MainViewModel, onValidate: () -> Unit) {
 }
 
 @Composable
+private fun HeroLogoLine(@DrawableRes logo: Int, label: String, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
+        VendorLogo(logo, size = 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+            )
+            Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
 private fun HeroLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -185,7 +205,7 @@ fun HardwareScreen(viewModel: MainViewModel) {
 
     ScreenList {
         item {
-            SectionCard("Processor", Icons.Rounded.Memory, subtitle = cpu["Processor"]) {
+            SectionCard("Processor", Icons.Rounded.Memory, subtitle = cpu["Processor"], logo = VendorIcons.cpu(cpu["Processor"])) {
                 InfoRows(cpu, skip = setOf("Processor"))
             }
         }
@@ -200,7 +220,7 @@ fun HardwareScreen(viewModel: MainViewModel) {
             }
         }
         item {
-            SectionCard("Graphics", Icons.Rounded.DeveloperBoard, subtitle = gpu["Renderer"], accent = MaterialTheme.colorScheme.secondary) {
+            SectionCard("Graphics", Icons.Rounded.DeveloperBoard, subtitle = gpu["Renderer"], accent = MaterialTheme.colorScheme.secondary, logo = VendorIcons.gpu(gpu["Renderer"])) {
                 InfoRows(gpu, skip = setOf("Renderer"))
             }
         }

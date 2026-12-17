@@ -1,5 +1,6 @@
 package com.qualcomm_toolbox.specs.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -46,6 +47,7 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     accent: Color = MaterialTheme.colorScheme.primary,
+    @DrawableRes logo: Int? = null,
     content: @Composable () -> Unit,
 ) {
     Card(
@@ -55,7 +57,7 @@ fun SectionCard(
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(icon, accent)
+                if (logo != null) VendorLogo(logo) else IconBadge(icon, accent)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
