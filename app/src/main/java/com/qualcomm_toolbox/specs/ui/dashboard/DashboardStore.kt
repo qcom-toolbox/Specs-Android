@@ -26,12 +26,35 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Launcher-style spans on a 4-column grid. Names are persisted, so don't rename them. */
-enum class BlockSize(val label: String, val cols: Int, val rows: Int) {
-    Small("Small", 2, 1),
-    Tall("Tall", 2, 2),
-    Medium("Wide", 4, 1),
-    Large("Large", 4, 2),
+/** Span of a block on the 4-column home grid: 1–4 columns × 1–4 rows. */
+data class BlockSize(val cols: Int, val rows: Int) {
+    val label: String get() = "$cols×$rows"
+
+    /** Stored form, e.g. "2x1". */
+    val key: String get() = "${cols}x$rows"
+
+    companion object {
+        const val MAX_COLS = 4
+        const val MAX_ROWS = 4
+        val Small = BlockSize(2, 1)
+        val Tall = BlockSize(2, 2)
+        val Medium = BlockSize(4, 1)
+        val Large = BlockSize(4, 2)
+
+        fun of(cols: Int, rows: Int) = BlockSize(cols.coerceIn(1, MAX_COLS), rows.coerceIn(1, MAX_ROWS))
+
+        /** Reads "2x1" and the names used by earlier versions. */
+        fun parse(raw: String): BlockSize? = when (raw) {
+            "Small" -> Small
+            "Tall" -> Tall
+            "Medium" -> Medium
+            "Large" -> Large
+            else -> raw.split("x").takeIf { it.size == 2 }?.let { (c, r) ->
+                val cc = c.toIntOrNull(); val rr = r.toIntOrNull()
+                if (cc != null && rr != null) of(cc, rr) else null
+            }
+        }
+    }
 }
 
 enum class BlockType(val label: String, val icon: ImageVector, val defaultSize: BlockSize) {
@@ -78,13 +101,13 @@ class DashboardStore(private val context: Context) {
         return raw.split(",").mapNotNull { entry ->
             val (t, s) = entry.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
             val type = BlockType.entries.firstOrNull { it.name == t } ?: return@mapNotNull null
-            Block(type, BlockSize.entries.firstOrNull { it.name == s } ?: type.defaultSize)
+            Block(type, BlockSize.parse(s) ?: type.defaultSize)
         }
     }
 
     private fun save(blocks: List<Block>) {
         _state.value = _state.value.copy(blocks = blocks)
-        prefs.edit().putString("layout_v2", blocks.joinToString(",") { "${it.type.name}:${it.size.name}" }).apply()
+        prefs.edit().putString("layout_v2", blocks.joinToString(",") { "${it.type.name}:${it.size.key}" }).apply()
     }
 
     /** Replace the whole order (used when a drag ends). */
@@ -99,14 +122,6 @@ class DashboardStore(private val context: Context) {
         val target = index + delta
         if (index !in list.indices || target !in list.indices) return
         list.add(target, list.removeAt(index))
-        save(list)
-    }
-
-    fun resize(index: Int) {
-        val list = _state.value.blocks.toMutableList()
-        val b = list.getOrNull(index) ?: return
-        val next = BlockSize.entries[(b.size.ordinal + 1) % BlockSize.entries.size]
-        list[index] = b.copy(size = next)
         save(list)
     }
 

@@ -23,4 +23,15 @@ class DashboardPackTest {
         assertEquals(Cell(2, 2), p[b.id]) // still right of the tall block
         assertEquals(Cell(0, 3), p[c.id]) // next free row
     }
+
+    @Test
+    fun freeSizesAndLegacyNames() {
+        assertEquals(BlockSize(3, 2), BlockSize.parse("3x2"))
+        assertEquals(BlockSize(4, 4), BlockSize.parse("9x9")) // clamped to the grid
+        assertEquals(BlockSize.Tall, BlockSize.parse("Tall")) // layouts saved by build-14
+        val big = Block(BlockType.Cpu, BlockSize(3, 1))
+        val one = Block(BlockType.Gpu, BlockSize(1, 1))
+        val p = pack(listOf(big, one))
+        assertEquals(Cell(3, 0), p[one.id]) // a 1-column block fills the gap next to a 3-column one
+    }
 }

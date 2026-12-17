@@ -20,6 +20,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,6 +84,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -219,7 +222,7 @@ fun DashboardScreen(
                         colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = MaterialTheme.colorScheme.error))
                 }
                 Text(
-                    "Long-press and drag a block to move it · ⤢ to resize · × to remove",
+                    "Long-press and drag a block to move it · drag ⤢ to resize · × to remove",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -231,7 +234,6 @@ fun DashboardScreen(
             editing = editing,
             onStartEdit = { onEditingChange(true) },
             onCommit = store::setBlocks,
-            onResize = { b -> store.resizeTo(b.id, BlockSize.entries[(b.size.ordinal + 1) % BlockSize.entries.size]) },
             onRemove = { b -> store.removeId(b.id) },
         ) { block ->
             BlockContent(block, snap, phone, logo, editing,
@@ -279,7 +281,6 @@ private fun LauncherGrid(
     editing: Boolean,
     onStartEdit: () -> Unit,
     onCommit: (List<Block>) -> Unit,
-    onResize: (Block) -> Unit,
     onRemove: (Block) -> Unit,
     content: @Composable (Block) -> Unit,
 ) {
@@ -294,7 +295,12 @@ private fun LauncherGrid(
         var draggingId by remember { mutableStateOf<Long?>(null) }
         var dragOffset by remember { mutableStateOf(Offset.Zero) }
         var lastHover by remember { mutableStateOf<Long?>(null) }
-        LaunchedEffect(blocks) { if (draggingId == null) order = blocks }
+        // Live resize: the block follows the finger, the span snaps to the grid as it goes.
+        var resizingId by remember { mutableStateOf<Long?>(null) }
+        var liveSize by remember { mutableStateOf(Offset.Zero) }
+        var grab by remember { mutableStateOf(Offset.Zero) }
+        var gridCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        LaunchedEffect(blocks) { if (draggingId == null && resizingId == null) order = blocks }
 
         val placement = remember(order) { pack(order) }
         fun topLeft(cell: Cell) = Offset(cell.col * (cellPx + gapPx), cell.row * (rowPx + gapPx))
@@ -310,7 +316,14 @@ private fun LauncherGrid(
             )
         } else null
 
-        Box(Modifier.fillMaxWidth().height(totalHeight)) {
+        val maxW = constraints.maxWidth.toFloat()
+        val maxH = BlockSize.MAX_ROWS * rowPx + (BlockSize.MAX_ROWS - 1) * gapPx
+        fun spanFor(w: Float, h: Float) = BlockSize.of(
+            ((w + gapPx) / (cellPx + gapPx)).roundToInt(),
+            ((h + gapPx) / (rowPx + gapPx)).roundToInt(),
+        )
+
+        Box(Modifier.fillMaxWidth().height(totalHeight).onGloballyPositioned { gridCoords = it }) {
             order.forEachIndexed { index, block ->
                 key(block.id) {
                     val cell = placement[block.id] ?: Cell(0, 0)
@@ -322,19 +335,24 @@ private fun LauncherGrid(
                         label = "pos",
                     )
                     val pos = if (isDragged) IntOffset((base.x + dragOffset.x).roundToInt(), (base.y + dragOffset.y).roundToInt()) else animated
+                    val isResizing = resizingId == block.id
                     val scale by animateFloatAsState(if (isDragged) 1.06f else 1f, label = "lift")
-                    val sz = sizeOf(block)
+                    val target = sizeOf(block)
+                    val animW by animateFloatAsState(target.x, spring(stiffness = 600f, dampingRatio = 0.85f), label = "w")
+                    val animH by animateFloatAsState(target.y, spring(stiffness = 600f, dampingRatio = 0.85f), label = "h")
+                    val sz = if (isResizing) liveSize else Offset(animW, animH)
+                    var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
                     Box(
                         Modifier
                             .offset { pos }
                             .size(with(density) { sz.x.toDp() }, with(density) { sz.y.toDp() })
-                            .zIndex(if (isDragged) 10f else 0f)
+                            .zIndex(if (isDragged || isResizing) 10f else 0f)
                             .graphicsLayer {
                                 scaleX = scale; scaleY = scale
                                 rotationZ = if (!isDragged) (wiggleState?.value ?: 0f) * (if (index % 2 == 0) 1 else -1) else 0f
                             }
-                            .shadow(if (isDragged) 16.dp else 0.dp, RoundedCornerShape(24.dp))
+                            .shadow(if (isDragged || isResizing) 16.dp else 0.dp, RoundedCornerShape(24.dp))
                             .pointerInput(block.id, cellPx) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
@@ -396,13 +414,60 @@ private fun LauncherGrid(
                         ) {
                             EditBadge(Icons.Rounded.Close, "Remove", MaterialTheme.colorScheme.error) { onRemove(block) }
                         }
+                        if (isResizing) {
+                            // Size read-out while resizing, e.g. "3×2".
+                            Box(
+                                Modifier.align(Alignment.Center).clip(RoundedCornerShape(12.dp))
+                                    .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 6.dp),
+                            ) { Text(block.size.label, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                        }
                         androidx.compose.animation.AnimatedVisibility(
                             editing && !isDragged,
                             enter = fadeIn() + scaleIn(),
                             exit = fadeOut() + scaleOut(),
                             modifier = Modifier.align(Alignment.BottomEnd),
                         ) {
-                            EditBadge(Icons.Rounded.OpenInFull, "Resize (${block.size.label})", MaterialTheme.colorScheme.primary) { onResize(block) }
+                            // Drag this corner to resize; positions are measured in the (static) grid's
+                            // coordinates because the handle itself moves with the corner.
+                            Box(
+                                Modifier
+                                    .onGloballyPositioned { handleCoords = it }
+                                    .pointerInput(block.id, cellPx) {
+                                        detectDragGestures(
+                                            onDragStart = { start ->
+                                                val g = gridCoords ?: return@detectDragGestures
+                                                val h = handleCoords ?: return@detectDragGestures
+                                                val p = g.localPositionOf(h, start)
+                                                val me = order.firstOrNull { it.id == block.id } ?: return@detectDragGestures
+                                                val tl = topLeft(pack(order)[me.id] ?: return@detectDragGestures)
+                                                liveSize = sizeOf(me)
+                                                grab = tl + liveSize - p
+                                                resizingId = block.id
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                val g = gridCoords ?: return@detectDragGestures
+                                                val h = handleCoords ?: return@detectDragGestures
+                                                val p = g.localPositionOf(h, change.position)
+                                                val me = order.firstOrNull { it.id == block.id } ?: return@detectDragGestures
+                                                val tl = topLeft(pack(order)[me.id] ?: return@detectDragGestures)
+                                                val w = (p.x + grab.x - tl.x).coerceIn(cellPx * 0.75f, maxW - tl.x)
+                                                val hh = (p.y + grab.y - tl.y).coerceIn(rowPx * 0.75f, maxH)
+                                                liveSize = Offset(w, hh)
+                                                val span = spanFor(w, hh)
+                                                if (span != me.size) {
+                                                    order = order.map { if (it.id == me.id) it.copy(size = span) else it }
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            },
+                                            onDragEnd = { resizingId = null; onCommit(order) },
+                                            onDragCancel = { resizingId = null; onCommit(order) },
+                                        )
+                                    },
+                            ) {
+                                EditBadge(Icons.Rounded.OpenInFull, "Drag to resize (${block.size.label})", MaterialTheme.colorScheme.primary, null)
+                            }
                         }
                     }
                 }
@@ -412,10 +477,10 @@ private fun LauncherGrid(
 }
 
 @Composable
-private fun EditBadge(icon: ImageVector, description: String, color: Color, onClick: () -> Unit) {
+private fun EditBadge(icon: ImageVector, description: String, color: Color, onClick: (() -> Unit)?) {
     Box(
         Modifier.padding(6.dp).size(30.dp).shadow(4.dp, CircleShape).clip(CircleShape)
-            .background(color).clickable(onClick = onClick),
+            .background(color).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -463,16 +528,20 @@ private fun BlockContent(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(block.type.icon, MaterialTheme.colorScheme.secondary, size = 36)
                 Spacer(Modifier.width(12.dp))
-                Text("Validate", style = MaterialTheme.typography.titleMedium)
+                Text("Validate", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (block.size.cols == 4 || block.size.rows == 2) {
+            if (block.size.cols >= 3 || block.size.rows >= 2) {
                 Spacer(Modifier.height(6.dp))
                 Text("Share these specs with a Specs server or save them as JSON.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3)
             }
             Spacer(Modifier.weight(1f))
-            FilledTonalButton(onClick = onValidate, modifier = Modifier.fillMaxWidth()) {
-                Text(if (block.size.cols == 2) "Send" else "Validate this device")
+            if (block.size.cols == 1) {
+                IconButton(onClick = onValidate) { Icon(block.type.icon, "Validate") }
+            } else {
+                FilledTonalButton(onClick = onValidate, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (block.size.cols == 2) "Send" else "Validate this device", maxLines = 1)
+                }
             }
         }
         else -> StatBlock(block.size, statFor(block.type, s))
@@ -548,7 +617,7 @@ private fun StatBlock(size: BlockSize, stat: Stat) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (stat.logo != null) VendorLogo(stat.logo, size = if (big) 48.dp else 34.dp)
             else IconBadge(stat.icon, accent, size = if (big) 48 else 34)
-            if (size.cols == 4 || big) {
+            if (size.cols >= 3 || (big && size.cols >= 2)) {
                 Spacer(Modifier.width(12.dp))
                 Text(stat.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -557,17 +626,19 @@ private fun StatBlock(size: BlockSize, stat: Stat) {
         Spacer(Modifier.height(if (big) 14.dp else 8.dp))
         Text(
             stat.value,
-            style = when (size) {
-                BlockSize.Small -> MaterialTheme.typography.titleLarge
-                BlockSize.Medium -> MaterialTheme.typography.titleLarge
-                BlockSize.Tall -> MaterialTheme.typography.headlineSmall
-                BlockSize.Large -> MaterialTheme.typography.headlineMedium
+            style = when {
+                size.cols == 1 -> MaterialTheme.typography.titleMedium
+                !big -> MaterialTheme.typography.titleLarge
+                size.cols <= 2 -> MaterialTheme.typography.headlineSmall
+                else -> MaterialTheme.typography.headlineMedium
             },
             fontWeight = FontWeight.Bold,
-            maxLines = if (big) 3 else 1,
+            maxLines = if (big || size.cols == 1) 3 else 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (size == BlockSize.Small) {
+        if (size.cols == 1) {
+            // Tiny 1-column block: icon and value only.
+        } else if (size.cols <= 2 && !big) {
             Text(stat.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         } else if (!stat.subtitle.isNullOrBlank()) {
             Text(stat.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -631,8 +702,8 @@ private fun HeroBlock(size: BlockSize, s: Snapshot) {
         Text(s.device["Manufacturer"].orEmpty(), style = MaterialTheme.typography.labelLarge, color = on.copy(alpha = 0.75f), maxLines = 1)
         Text(
             s.device["Model"].orEmpty(),
-            style = if (size == BlockSize.Small) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold, color = on, maxLines = if (size == BlockSize.Small) 2 else 1, overflow = TextOverflow.Ellipsis,
+            style = if (size.cols <= 2) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, color = on, maxLines = if (size.cols <= 2) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
         when {
             size.rows == 2 -> {
@@ -645,7 +716,7 @@ private fun HeroBlock(size: BlockSize, s: Snapshot) {
                 Text("Android ${s.system["Android Version"].orEmpty()} · API ${s.system["API Level"].orEmpty()}",
                     style = MaterialTheme.typography.bodyMedium, color = on.copy(alpha = 0.85f), maxLines = 1)
             }
-            size == BlockSize.Medium -> {
+            size.cols >= 3 -> {
                 Spacer(Modifier.weight(1f))
                 HeroLine(VendorIcons.cpu(s.cpu["Processor"]), s.cpu["Processor"] ?: "…")
                 Text("Android ${s.system["Android Version"].orEmpty()} · ${s.device["Total RAM"].orEmpty()} RAM",
