@@ -16,6 +16,7 @@ import com.qualcomm_toolbox.specs.data.SensorItem
 import com.qualcomm_toolbox.specs.data.SpecsUpload
 import com.qualcomm_toolbox.specs.data.ThermalReading
 import com.qualcomm_toolbox.specs.data.ThermalStress
+import com.qualcomm_toolbox.specs.data.VendorOs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +93,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _codecs = MutableStateFlow<List<CodecSupport>>(emptyList())
     val codecs: StateFlow<List<CodecSupport>> = _codecs.asStateFlow()
 
+    /** Manufacturer skin (One UI, Nothing OS, HyperOS…), detected once. */
+    val vendorOs: VendorOs = runCatching { VendorOs.detect() }.getOrDefault(VendorOs("Android", null))
+
     private val _uploadState = MutableStateFlow<UploadState>(UploadState.Idle)
     val uploadState: StateFlow<UploadState> = _uploadState.asStateFlow()
 
@@ -99,7 +103,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             safe { _gpuInfo.value = hardwareProvider.getGpuInfo() }
             safe { _deviceInfo.value = hardwareProvider.getDeviceInfo() }
-            safe { _systemInfo.value = hardwareProvider.getSystemInfo() }
+            safe { _systemInfo.value = linkedMapOf("Vendor OS" to vendorOs.display) + hardwareProvider.getSystemInfo() }
             safe { _sensors.value = hardwareProvider.getSensors() }
             safe { _storage.value = hardwareProvider.getStorageUsage() }
             safe { cpuDetails.value = more.getCpuDetails() }

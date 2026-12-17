@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Schedule
@@ -72,6 +74,8 @@ enum class BlockType(val label: String, val icon: ImageVector, val defaultSize: 
     Display("Display", Icons.Rounded.Tv, BlockSize.Small),
     Camera("Camera", Icons.Rounded.CameraAlt, BlockSize.Small),
     Android("Android", Icons.Rounded.Android, BlockSize.Small),
+    VendorOs("Vendor OS", Icons.Rounded.Layers, BlockSize.Small),
+    Software("Android & vendor OS", Icons.Rounded.SystemUpdate, BlockSize.Medium),
     Network("Network", Icons.Rounded.Wifi, BlockSize.Small),
     Uptime("Uptime", Icons.Rounded.Schedule, BlockSize.Small),
     Validate("Validate", Icons.Rounded.CloudUpload, BlockSize.Medium),
@@ -158,7 +162,7 @@ class DashboardStore(private val context: Context) {
             Block(BlockType.Cores, BlockSize.Medium),
             Block(BlockType.Display, BlockSize.Small),
             Block(BlockType.Camera, BlockSize.Small),
-            Block(BlockType.Android, BlockSize.Small),
+            Block(BlockType.Software, BlockSize.Medium),
             Block(BlockType.Uptime, BlockSize.Small),
             Block(BlockType.Validate, BlockSize.Medium),
         )

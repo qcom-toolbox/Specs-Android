@@ -1,5 +1,6 @@
 package com.qualcomm_toolbox.specs
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -79,11 +80,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import com.qualcomm_toolbox.specs.ui.components.AppBackdrop
 import com.qualcomm_toolbox.specs.ui.dashboard.DashboardScreen
 import com.qualcomm_toolbox.specs.ui.dashboard.DashboardStore
-import com.qualcomm_toolbox.specs.ui.components.specsSurface
 import com.qualcomm_toolbox.specs.ui.screens.AboutContent
 import com.qualcomm_toolbox.specs.ui.screens.AppearanceSheet
 import com.qualcomm_toolbox.specs.ui.screens.DeviceScreen
@@ -143,7 +151,9 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
         }
     }
 
-    AppBackdrop {
+    // Content layer that the liquid glass tab bar samples, blurs and refracts.
+    val glassBackdrop = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
@@ -189,9 +199,7 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
                 )
             },
             bottomBar = {
-                if (appearance.liquidGlass) {
-                    GlassTabBar(selected) { selected = it; editingHome = false }
-                } else {
+                if (!appearance.liquidGlass) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = appearance.surfaceAlpha)) {
                         destinations.forEachIndexed { index, d ->
                             NavigationBarItem(
@@ -207,6 +215,8 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
             snackbarHost = { SnackbarHost(snackbar) },
         ) { innerPadding ->
             // Only the top inset: content scrolls behind the (translucent) bottom bar.
+            Box(Modifier.fillMaxSize().then(if (appearance.liquidGlass) Modifier.layerBackdrop(glassBackdrop) else Modifier)) {
+            AppBackdrop {
             Box(Modifier.padding(top = innerPadding.calculateTopPadding())) {
                 AnimatedContent(
                     targetState = selected,
@@ -224,6 +234,11 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
                     }
                 }
             }
+            }
+            }
+        }
+        if (appearance.liquidGlass) {
+            GlassTabBar(glassBackdrop, selected, Modifier.align(Alignment.BottomCenter)) { selected = it; editingHome = false }
         }
     }
 
@@ -246,13 +261,36 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
     }
 }
 
-/** Floating pill-shaped tab bar used in liquid glass mode. */
+/**
+ * Floating liquid glass tab bar: the content behind it is really sampled, blurred, colour-boosted
+ * (vibrancy) and refracted at the rounded edges like a glass lens (Android 13+; blur only on 12,
+ * tinted fallback below).
+ */
 @Composable
-private fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit) {
+private fun GlassTabBar(backdrop: LayerBackdrop, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val pill = RoundedCornerShape(50)
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val tint = if (dark) Color.Black else Color.White
+    val tintAlpha = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) 0.22f else 0.35f
+        else -> 0.85f // no blur available: keep the bar readable
+    }
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(68.dp).specsSurface(pill, MaterialTheme.colorScheme.surfaceContainer, minAlpha = 0.92f).padding(6.dp),
+            Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { pill },
+                    effects = {
+                        vibrancy()
+                        blur(6.dp.toPx())
+                        lens(16.dp.toPx(), 28.dp.toPx(), chromaticAberration = true)
+                    },
+                    onDrawSurface = { drawRect(tint.copy(alpha = tintAlpha)) },
+                )
+                .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             destinations.forEachIndexed { index, d ->
@@ -262,7 +300,7 @@ private fun GlassTabBar(selected: Int, onSelect: (Int) -> Unit) {
                     label = "tab",
                 )
                 val fg by animateColorAsState(
-                    if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     label = "tabFg",
                 )
                 Column(

@@ -601,6 +601,16 @@ private fun statFor(type: BlockType, s: Snapshot): Stat {
         BlockType.Android -> Stat("Android", s.system["Android Version"] ?: "–",
             listOfNotNull(s.system["API Level"]?.let { "API $it" }, s.system["Security Patch"]).joinToString(" · "),
             type.icon, accent = Color(0xFF3DDC84))
+        BlockType.VendorOs -> Stat("Vendor OS", vm.vendorOs.display,
+            s.system["Build ID"]?.let { "Build $it" }, type.icon, accent = MaterialTheme.colorScheme.secondary)
+        BlockType.Software -> {
+            val v = vm.vendorOs
+            val android = "Android ${s.system["Android Version"] ?: "–"}"
+            Stat("Software",
+                if (v.name == "Android") android else "${v.display} · $android",
+                listOfNotNull(s.system["API Level"]?.let { "API $it" }, s.system["Security Patch"]?.let { "Patch $it" }).joinToString(" · "),
+                type.icon, accent = Color(0xFF3DDC84))
+        }
         BlockType.Network -> Stat("Network", s.connectivity["Active Network"] ?: "–",
             listOfNotNull(s.connectivity["Wi-Fi Standards"], s.connectivity["Operator"]).joinToString(" · "),
             type.icon, accent = MaterialTheme.colorScheme.secondary)
