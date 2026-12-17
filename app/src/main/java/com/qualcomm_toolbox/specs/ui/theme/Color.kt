@@ -2,10 +2,18 @@ package com.qualcomm_toolbox.specs.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Fallback palette (used when dynamic colour is unavailable, Android < 12).
+val Blue10 = Color(0xFF001A41)
+val Blue20 = Color(0xFF002E69)
+val Blue30 = Color(0xFF004494)
+val Blue40 = Color(0xFF1A5CC4)
+val Blue80 = Color(0xFFAEC6FF)
+val Blue90 = Color(0xFFD8E2FF)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val Teal30 = Color(0xFF004F4F)
+val Teal40 = Color(0xFF006A6A)
+val Teal80 = Color(0xFF4CDADA)
+val Teal90 = Color(0xFF6FF7F6)
+
+val Violet40 = Color(0xFF6B53A8)
+val Violet80 = Color(0xFFD3BBFF)

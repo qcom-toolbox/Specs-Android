@@ -10,9 +10,10 @@ An Android version of the [Specs](https://github.com/enzo-quirici/Specs) hardwar
 - **Device**: Comprehensive device specs including Model, Manufacturer, Brand, Screen size/resolution/density, RAM monitoring, and Internal Storage tracking.
 - **System**: Android version, API level, Build ID, Kernel version, and Java VM info.
 - **Battery**: Real-time battery monitoring (Level, Status, Health, Temperature, Voltage, and Technology).
-- **Thermal**: Live readings from internal thermal sensors.
+- **Thermal**: Every readable temperature sensor (all thermal zones, hwmon, power supplies, MediaTek `mtktz`) plus the system thermal status.
 - **Sensors**: Full list of all hardware sensors available on the device.
-- **Material 3 UI**: Clean, modern interface with a bottom navigation bar for easy access to all categories.
+- **Validate**: Same feature as the desktop [Specs](https://github.com/qcom-toolbox/specs): send the device's specs as JSON to a URL or save them to a `Specs_<name>.json` file. The payload has exactly the same fields as the desktop app (`os`, `version`, `cpu`, `cores`, `threads`, `gpu`, `vram`, `ram` in MB, `owner`, `denomination`, `device`), with the same name cleanup (`-` becomes a space, parentheses and clock speeds removed). `device` is `mobile` and `vram` is `0` (shared memory).
+- **Material 3 UI**: Material You colours, large collapsing app bar, card-based overview with RAM/storage/battery at a glance, live per-core frequency bars, searchable sensor list.
 - **Edge-to-Edge**: Fully supports modern Android display standards, including Android 15 and 16.
 
 ## Screenshots
