@@ -1,5 +1,6 @@
 package com.qualcomm_toolbox.specs.ui.screens
 
+import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -72,7 +73,9 @@ import com.qualcomm_toolbox.specs.data.CodecSupport
 import com.qualcomm_toolbox.specs.data.CoreFrequency
 import com.qualcomm_toolbox.specs.data.HardwareProvider.Companion.formatBytes
 import com.qualcomm_toolbox.specs.data.HardwareProvider.Companion.formatMhz
+import com.qualcomm_toolbox.specs.data.HardwareProvider
 import com.qualcomm_toolbox.specs.data.ThermalReading
+import com.qualcomm_toolbox.specs.data.ThermalStress
 import com.qualcomm_toolbox.specs.ui.components.IconBadge
 import com.qualcomm_toolbox.specs.ui.components.InfoRow
 import com.qualcomm_toolbox.specs.ui.components.InfoRows
@@ -230,9 +233,12 @@ fun PowerScreen(viewModel: MainViewModel) {
     val batteryInfo by viewModel.batteryInfo.collectAsState()
     val battery by viewModel.battery.collectAsState()
     val thermal by viewModel.thermal.collectAsState()
-    val status by viewModel.thermalStatus.collectAsState()
+    val stress by viewModel.thermalStress.collectAsState()
+    // BatteryManager is already shown in the stress card; keep only kernel / hwmon sensors here.
+    val raw = thermal.filter { it.source != "BatteryManager" }
 
     ScreenList {
+        item { ThermalStressCard(stress) }
         item {
             SectionCard(
                 "Battery",
@@ -247,26 +253,117 @@ fun PowerScreen(viewModel: MainViewModel) {
             }
         }
         item {
-            SectionCard(
-                "Thermal sensors",
+            CollapsibleCard(
+                "Raw thermal sensors",
                 Icons.Rounded.Thermostat,
-                subtitle = buildString {
-                    append("${thermal.size} sensors")
-                    status?.let { append(" · Status: $it") }
-                },
+                subtitle = if (raw.isEmpty()) "Not readable on this device" else "${raw.size} kernel sensors",
                 accent = MaterialTheme.colorScheme.error,
+                initiallyExpanded = false,
             ) {
-                if (thermal.isEmpty()) {
+                if (raw.isEmpty()) {
                     Text(
-                        "No readable thermal sensors. This device restricts access to them.",
+                        "Android's SELinux blocks normal apps from reading the CPU temperature sensors on this device. " +
+                            "The thermal status, headroom and battery temperature above come from official Android APIs and work without root.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                thermal.forEachIndexed { i, t -> ThermalRow(t, i != thermal.lastIndex) }
+                raw.forEachIndexed { i, t -> ThermalRow(t, i != raw.lastIndex) }
             }
         }
     }
+}
+
+/** Colour for PowerManager thermal status 0 (none) … 6 (shutdown). */
+@Composable
+fun thermalLevelColor(level: Int?): Color = when (level) {
+    null, 0 -> Color(0xFF2E9E6B)
+    1 -> Color(0xFF8BC34A)
+    2 -> Color(0xFFE0A100)
+    3 -> Color(0xFFE56A1F)
+    else -> MaterialTheme.colorScheme.error
+}
+
+@Composable
+private fun ThermalStressCard(stress: ThermalStress) {
+    val color = thermalLevelColor(stress.level)
+    SectionCard(
+        "Thermal stress",
+        Icons.Rounded.Speed,
+        subtitle = when {
+            stress.level == null -> "Requires Android 10+"
+            else -> "Throttling: " + throttlingText(stress)
+        },
+        accent = color,
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("System status", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stress.status ?: "Unavailable", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = color)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Battery", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stress.batteryCelsius?.let { String.format(Locale.US, "%.1f °C", it) } ?: "–",
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    color = stress.batteryCelsius?.let { temperatureColor(it) } ?: MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        // 7-step level meter: None … Shutdown.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            HardwareProvider.THERMAL_LABELS.indices.forEach { i ->
+                val on = stress.level != null && i <= stress.level
+                Box(
+                    Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp))
+                        .background(if (on) thermalLevelColor(i) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Normal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Shutdown", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(14.dp))
+        val headroom = stress.headroom
+        if (headroom != null) {
+            UsageBar(
+                "Thermal headroom (${stress.forecastSeconds} s forecast)",
+                headroom.coerceIn(0f, 1f),
+                "100% is the point where Android throttles the CPU and GPU" +
+                    if (headroom > 1f) String.format(Locale.US, " · currently %.0f%%", headroom * 100) else "",
+                headroomColor(headroom),
+            )
+        } else {
+            Text(
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) "Thermal headroom needs Android 11 or newer."
+                else "Thermal headroom isn't reported by this device yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+fun throttlingText(stress: ThermalStress): String {
+    val h = stress.headroom
+    return when {
+        (stress.level ?: 0) >= 3 -> "heavy"
+        (stress.level ?: 0) >= 1 -> "light"
+        h != null && h >= 1f -> "imminent"
+        h != null && h >= 0.75f -> "approaching"
+        else -> "none"
+    }
+}
+
+@Composable
+fun headroomColor(h: Float): Color = when {
+    h < 0.5f -> Color(0xFF2E9E6B)
+    h < 0.75f -> Color(0xFF8BC34A)
+    h < 0.9f -> Color(0xFFE0A100)
+    h < 1f -> Color(0xFFE56A1F)
+    else -> MaterialTheme.colorScheme.error
 }
 
 @Composable

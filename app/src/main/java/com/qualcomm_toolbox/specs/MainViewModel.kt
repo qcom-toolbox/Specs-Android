@@ -15,6 +15,7 @@ import com.qualcomm_toolbox.specs.data.MemoryUsage
 import com.qualcomm_toolbox.specs.data.SensorItem
 import com.qualcomm_toolbox.specs.data.SpecsUpload
 import com.qualcomm_toolbox.specs.data.ThermalReading
+import com.qualcomm_toolbox.specs.data.ThermalStress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _thermal = MutableStateFlow<List<ThermalReading>>(emptyList())
     val thermal: StateFlow<List<ThermalReading>> = _thermal.asStateFlow()
+
+    private val _thermalStress = MutableStateFlow(ThermalStress(null, null, null, 10, null))
+    val thermalStress: StateFlow<ThermalStress> = _thermalStress.asStateFlow()
 
     private val _thermalStatus = MutableStateFlow<String?>(null)
     val thermalStatus: StateFlow<String?> = _thermalStatus.asStateFlow()
@@ -122,6 +126,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 safe { _battery.value = hardwareProvider.getBatterySnapshot() }
                 safe { _thermal.value = hardwareProvider.getThermalReadings() }
                 safe { _thermalStatus.value = hardwareProvider.getThermalStatus() }
+                // Polled every 2 s: getThermalHeadroom returns NaN if called more than about once per second.
+                safe { _thermalStress.value = hardwareProvider.getThermalStress(10) }
                 safe { _ram.value = hardwareProvider.getMemoryUsage() }
                 delay(2000)
             }

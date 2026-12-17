@@ -216,7 +216,7 @@ fun MainScreen(store: AppearanceStore, viewModel: MainViewModel = viewModel(), i
                     label = "screen",
                 ) { index ->
                     when (index) {
-                        0 -> DashboardScreen(viewModel, dashboard, editingHome, onValidate = { showValidate = true })
+                        0 -> DashboardScreen(viewModel, dashboard, editingHome, onEditingChange = { editingHome = it }, onValidate = { showValidate = true })
                         1 -> HardwareScreen(viewModel)
                         2 -> DeviceScreen(viewModel)
                         3 -> PowerScreen(viewModel)

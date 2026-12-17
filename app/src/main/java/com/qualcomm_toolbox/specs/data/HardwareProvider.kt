@@ -25,6 +25,19 @@ data class CoreFrequency(val index: Int, val currentMhz: Long?, val maxMhz: Long
 
 data class ThermalReading(val name: String, val source: String, val celsius: Double)
 
+/**
+ * What a normal app can know about thermal stress without root: the system thermal status
+ * (0 = none … 6 = shutdown) and, on Android 11+, the headroom before throttling
+ * (0 = cool, 1.0 = the point where the system throttles CPU/GPU).
+ */
+data class ThermalStress(
+    val level: Int?,
+    val status: String?,
+    val headroom: Float?,
+    val forecastSeconds: Int,
+    val batteryCelsius: Double?,
+)
+
 data class SensorItem(val name: String, val vendor: String, val type: String)
 
 data class MemoryUsage(val totalBytes: Long, val usedBytes: Long) {
@@ -334,19 +347,40 @@ class HardwareProvider(private val context: Context) {
 
     // ---------------------------------------------------------------- Thermal
 
-    fun getThermalStatus(): String? {
+    fun getThermalStatus(): String? = getThermalLevel()?.let { THERMAL_LABELS.getOrElse(it) { "Unknown" } }
+
+    /** PowerManager thermal status 0..6, or null before Android 10. */
+    fun getThermalLevel(): Int? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus
+    }
+
+    private var lastHeadroom: Float? = null
+
+    /**
+     * PowerManager.getThermalHeadroom (Android 11+). Android returns NaN when it's called too often
+     * or the device doesn't support it; the last valid value is kept in that case.
+     */
+    fun getThermalHeadroom(forecastSeconds: Int = 10): Float? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        return when (pm.currentThermalStatus) {
-            PowerManager.THERMAL_STATUS_NONE -> "Normal"
-            PowerManager.THERMAL_STATUS_LIGHT -> "Light"
-            PowerManager.THERMAL_STATUS_MODERATE -> "Moderate"
-            PowerManager.THERMAL_STATUS_SEVERE -> "Severe"
-            PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"
-            PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"
-            PowerManager.THERMAL_STATUS_SHUTDOWN -> "Shutdown"
-            else -> "Unknown"
-        }
+        val h = try { pm.getThermalHeadroom(forecastSeconds) } catch (e: Exception) { Float.NaN }
+        if (!h.isNaN()) lastHeadroom = h
+        return lastHeadroom
+    }
+
+    fun getThermalStress(forecastSeconds: Int = 10): ThermalStress {
+        val level = getThermalLevel()
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+            ?.takeIf { it != Int.MIN_VALUE }?.div(10.0)
+        return ThermalStress(
+            level = level,
+            status = level?.let { THERMAL_LABELS.getOrElse(it) { "Unknown" } },
+            headroom = getThermalHeadroom(forecastSeconds),
+            forecastSeconds = forecastSeconds,
+            batteryCelsius = battery,
+        )
     }
 
     /**
@@ -465,6 +499,8 @@ class HardwareProvider(private val context: Context) {
     }
 
     companion object {
+        val THERMAL_LABELS = listOf("Normal", "Light", "Moderate", "Severe", "Critical", "Emergency", "Shutdown")
+
         fun formatBytes(bytes: Long): String {
             val unit = 1024
             if (bytes < unit) return "$bytes B"
