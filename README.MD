@@ -43,22 +43,15 @@ This project is licensed under the same terms as the original Specs repository.
 
 Every push runs [`.github/workflows/build.yml`](.github/workflows/build.yml). It builds a **debug** APK and a **release** APK, signs both with the **same key**, and publishes them as a GitHub **pre-release** (`build-<number>`). The version code is the workflow run number, so each new build installs over the previous one without uninstalling.
 
-One-time setup of the key (keep the `.jks` file and passwords safe: if you lose them, existing installs can't be updated):
+By default every build (CI and local) is signed with the public key committed in [`keystore/specs-public.jks`](keystore/specs-public.jks) (password `specs-public`, alias `specs`). No setup is needed. Because the key is public, anyone could sign an APK that installs over yours: only install builds from this repository's releases.
+
+### Switching to a private key later (optional)
 
 ```bash
 keytool -genkeypair -v -keystore specs.jks -alias specs -keyalg RSA -keysize 4096 -validity 36500
 base64 -w0 specs.jks   # on macOS: base64 -i specs.jks
 ```
 
-Then in the GitHub repository go to **Settings → Secrets and variables → Actions** and add:
-
-| Secret | Value |
-|---|---|
-| `SIGNING_KEYSTORE_BASE64` | the base64 output above |
-| `SIGNING_STORE_PASSWORD` | the keystore password |
-| `SIGNING_KEY_ALIAS` | `specs` |
-| `SIGNING_KEY_PASSWORD` | the key password (same as the store password if you didn't set a different one) |
-
-To sign local builds with the same key, export the same variables (`SIGNING_KEYSTORE_FILE=/path/to/specs.jks`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`) before running Gradle.
+Add these in **Settings → Secrets and variables → Actions**: `SIGNING_KEYSTORE_BASE64` (the base64 output), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Builds then use that key instead. Phones need to uninstall once when the key changes; after that updates install normally again. Keep the `.jks` file and passwords safe.
 
 Vendor logos (Snapdragon, MediaTek, Adreno, Mali, …) come from the desktop [Specs](https://github.com/qcom-toolbox/specs) app.

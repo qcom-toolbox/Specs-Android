@@ -1,3 +1,4 @@
 /signing/
 *.jks
 *.keystore
+!/keystore/specs-public.jks

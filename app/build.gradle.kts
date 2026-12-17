@@ -21,24 +21,31 @@ android {
     }
 
     // One key for every build (debug and release) so updates always install over each other.
-    // Set SIGNING_KEYSTORE_FILE, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD
-    // (the GitHub workflow does it from repository secrets). Without them the default debug key is used.
-    val keystorePath = System.getenv("SIGNING_KEYSTORE_FILE")
-    val specsKey = if (keystorePath != null && file(keystorePath).exists()) {
-        signingConfigs.create("specs") {
-            storeFile = file(keystorePath)
+    // By default the public key committed in keystore/specs-public.jks is used: anyone can build
+    // an update, no setup needed. To switch to a private key, set SIGNING_KEYSTORE_FILE,
+    // SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS and SIGNING_KEY_PASSWORD (the GitHub workflow
+    // does it from repository secrets when they exist).
+    val privateKeystore = System.getenv("SIGNING_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    val specsKey = signingConfigs.create("specs") {
+        if (privateKeystore != null) {
+            storeFile = privateKeystore
             storePassword = System.getenv("SIGNING_STORE_PASSWORD")
             keyAlias = System.getenv("SIGNING_KEY_ALIAS")
             keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: System.getenv("SIGNING_STORE_PASSWORD")
+        } else {
+            storeFile = rootProject.file("keystore/specs-public.jks")
+            storePassword = "specs-public"
+            keyAlias = "specs"
+            keyPassword = "specs-public"
         }
-    } else null
+    }
 
     buildTypes {
         debug {
-            if (specsKey != null) signingConfig = specsKey
+            signingConfig = specsKey
         }
         release {
-            if (specsKey != null) signingConfig = specsKey
+            signingConfig = specsKey
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
