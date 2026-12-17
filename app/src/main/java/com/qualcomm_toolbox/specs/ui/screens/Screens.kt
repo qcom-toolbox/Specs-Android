@@ -120,6 +120,7 @@ fun OverviewScreen(viewModel: MainViewModel, onValidate: () -> Unit) {
                     HeroLogoLine(VendorIcons.cpu(cpu["Processor"]), "Processor", cpu["Processor"] ?: "…")
                     HeroLogoLine(VendorIcons.gpu(gpu["Renderer"]), "Graphics", gpu["Renderer"] ?: "…")
                     HeroLogoLine(VendorIcons.ram, "Memory", device["Total RAM"] ?: "…")
+                    HeroLogoLine(VendorIcons.storage, "Storage", device["Storage Total"] ?: "…")
                     HeroLine(Icons.Rounded.Android, "Android ${system["Android Version"].orEmpty()} · API ${system["API Level"].orEmpty()}")
                 }
             }
@@ -143,10 +144,14 @@ fun OverviewScreen(viewModel: MainViewModel, onValidate: () -> Unit) {
             }
         }
         item {
-            SectionCard("Memory & storage", Icons.Rounded.SdStorage, logo = VendorIcons.ram) {
+            SectionCard("Memory", Icons.Rounded.Memory, subtitle = formatBytes(ram.totalBytes), logo = VendorIcons.ram) {
                 UsageBar("RAM", ram.fraction, "${formatBytes(ram.usedBytes)} used of ${formatBytes(ram.totalBytes)}")
+            }
+        }
+        item {
+            SectionCard("Storage", Icons.Rounded.SdStorage, subtitle = formatBytes(storage.totalBytes), logo = VendorIcons.storage) {
                 UsageBar(
-                    "Storage",
+                    "Internal storage",
                     storage.fraction,
                     "${formatBytes(storage.usedBytes)} used of ${formatBytes(storage.totalBytes)}",
                     MaterialTheme.colorScheme.tertiary,

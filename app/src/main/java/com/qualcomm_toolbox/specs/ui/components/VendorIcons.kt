@@ -57,6 +57,8 @@ object VendorIcons {
     }
 
     val ram: Int get() = R.drawable.ic_ram
+
+    val storage: Int get() = R.drawable.ic_storage
 }
 
 /** A logo on a light rounded tile so dark logos stay visible in dark mode. */
